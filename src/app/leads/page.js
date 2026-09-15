@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
-import { Plus, Search, Filter, Phone, CheckCircle, ArrowRight, AlertCircle, ChevronDown, Check, Trash2 } from 'lucide-react';
+import { Plus, Search, Filter, Phone, CheckCircle, ArrowRight, AlertCircle, ChevronDown, Check, Trash2, Edit3, X, Save } from 'lucide-react';
 
 export default function LeadsPage() {
   const { user, isManager } = useApp();
@@ -15,6 +15,24 @@ export default function LeadsPage() {
   const [successMessage, setSuccessMessage] = useState(null);
   const [leadToDelete, setLeadToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Edit Lead Modal State
+  const [editingLead, setEditingLead] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    phone: '',
+    whatsapp: '',
+    email: '',
+    interest_type: 'Laptop',
+    specific_interest: '',
+    budget_min: '',
+    budget_max: '',
+    purpose: 'General use',
+    condition_preference: 'Either',
+    pain_point: '',
+    temperature: 'WARM'
+  });
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   useEffect(() => {
     fetchLeads();
@@ -32,6 +50,56 @@ export default function LeadsPage() {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openEditModal = (lead) => {
+    setEditingLead(lead);
+    setEditFormData({
+      name: lead.name || '',
+      phone: lead.phone || '',
+      whatsapp: lead.whatsapp || '',
+      email: lead.email || '',
+      interest_type: lead.interest_type || 'Laptop',
+      specific_interest: lead.specific_interest || '',
+      budget_min: lead.budget_min || '',
+      budget_max: lead.budget_max || '',
+      purpose: lead.purpose || 'General use',
+      condition_preference: lead.condition_preference || 'Either',
+      pain_point: lead.pain_point || '',
+      temperature: lead.temperature || 'WARM'
+    });
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingLead) return;
+    setIsSavingEdit(true);
+    try {
+      const res = await fetch('/api/leads', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': user?.user_id || 'SYSTEM'
+        },
+        body: JSON.stringify({
+          leadId: editingLead.lead_id,
+          ...editFormData
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSuccessMessage(`Lead ${editingLead.display_id || editingLead.name} updated successfully.`);
+        setEditingLead(null);
+        await fetchLeads();
+      } else {
+        alert(data.error || 'Failed to update lead details.');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Network failure saving lead updates.');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -179,13 +247,19 @@ export default function LeadsPage() {
                 
                 <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{lead.name}</h3>
                 
-                <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8, flexWrap: 'wrap' }}>
                   <span>Phone: {lead.phone}</span>
                   {lead.whatsapp && <span>WhatsApp: {lead.whatsapp}</span>}
+                  {lead.email && <span>Email: {lead.email}</span>}
                 </div>
 
                 <div style={{ backgroundColor: 'var(--bg-primary)', padding: 10, borderRadius: 6, fontSize: 13 }}>
-                  <strong>Interest:</strong> {lead.interest_type} {lead.specific_interest ? `(${lead.specific_interest})` : ''}
+                  <div><strong>Interest:</strong> {lead.interest_type} {lead.specific_interest ? `(${lead.specific_interest})` : ''}</div>
+                  {(lead.budget_min || lead.budget_max) && (
+                    <div style={{ marginTop: 2, color: 'var(--text-secondary)' }}>
+                      <strong>Budget:</strong> ₦{Number(lead.budget_min || 0).toLocaleString()} - ₦{Number(lead.budget_max || 0).toLocaleString()}
+                    </div>
+                  )}
                   {lead.pain_point && (
                     <div style={{ marginTop: 4, color: 'var(--text-primary)', fontStyle: 'italic' }}>
                       &ldquo;{lead.pain_point}&rdquo;
@@ -194,7 +268,25 @@ export default function LeadsPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', alignSelf: 'center' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', alignSelf: 'center', flexWrap: 'wrap' }}>
+                {/* Edit Button - available for CRO and Manager */}
+                <button
+                  type="button"
+                  onClick={() => openEditModal(lead)}
+                  className="btn btn-secondary"
+                  title="Edit lead details"
+                  style={{
+                    height: 36,
+                    padding: '0 12px',
+                    fontSize: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6
+                  }}
+                >
+                  <Edit3 size={14} /> Edit
+                </button>
+
                 {lead.status === 'NEW' && (
                   <button 
                     onClick={() => handleQualify(lead.lead_id)}
@@ -240,6 +332,233 @@ export default function LeadsPage() {
           ))}
         </div>
       )}
+
+      {/* Edit Lead Modal */}
+      {editingLead && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 16
+        }}>
+          <div className="card" style={{
+            maxWidth: 520,
+            width: '100%',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            margin: 0,
+            padding: 24,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.2)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid var(--border-color)', paddingBottom: 12 }}>
+              <div>
+                <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>Edit Lead Details</h3>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>ID: {editingLead.display_id}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingLead(null)}
+                disabled={isSavingEdit}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: 4 }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit}>
+              {/* Contact Information */}
+              <div style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--accent-color)', marginBottom: 10 }}>
+                Customer Contact
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Full Name *</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  value={editFormData.name}
+                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Phone Number *</label>
+                  <input
+                    type="tel"
+                    className="form-control"
+                    value={editFormData.phone}
+                    onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">WhatsApp Number</label>
+                  <input
+                    type="tel"
+                    className="form-control"
+                    placeholder="Leave blank if same"
+                    value={editFormData.whatsapp}
+                    onChange={(e) => setEditFormData({ ...editFormData, whatsapp: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Email Address (Optional)</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  value={editFormData.email}
+                  onChange={(e) => setEditFormData({ ...editFormData, email: e.target.value })}
+                />
+              </div>
+
+              {/* Requirement & Product Interest */}
+              <div style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--accent-color)', marginTop: 16, marginBottom: 10 }}>
+                Interest & Requirements
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Category</label>
+                  <select
+                    className="form-control"
+                    value={editFormData.interest_type}
+                    onChange={(e) => setEditFormData({ ...editFormData, interest_type: e.target.value })}
+                  >
+                    <option value="Laptop">Laptop Sales</option>
+                    <option value="Desktop">Desktop Sales</option>
+                    <option value="Accessories">Accessories & Gadgets</option>
+                    <option value="Repair">Computer Repairs</option>
+                    <option value="Academy">Gigacademy Training</option>
+                    <option value="Workspace">Workspace Services</option>
+                    <option value="Other">Other Solutions</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Condition</label>
+                  <select
+                    className="form-control"
+                    value={editFormData.condition_preference}
+                    onChange={(e) => setEditFormData({ ...editFormData, condition_preference: e.target.value })}
+                  >
+                    <option value="New">New</option>
+                    <option value="Fairly used">Fairly used</option>
+                    <option value="Either">Either</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Specific Model / Specs</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="e.g. HP EliteBook Core i5 16GB"
+                  value={editFormData.specific_interest}
+                  onChange={(e) => setEditFormData({ ...editFormData, specific_interest: e.target.value })}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Budget Min (₦)</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    placeholder="Min"
+                    value={editFormData.budget_min}
+                    onChange={(e) => setEditFormData({ ...editFormData, budget_min: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Budget Max (₦)</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    placeholder="Max"
+                    value={editFormData.budget_max}
+                    onChange={(e) => setEditFormData({ ...editFormData, budget_max: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Primary Intended Use</label>
+                  <select
+                    className="form-control"
+                    value={editFormData.purpose}
+                    onChange={(e) => setEditFormData({ ...editFormData, purpose: e.target.value })}
+                  >
+                    <option value="General use">General Office Use</option>
+                    <option value="School">School/Academic Work</option>
+                    <option value="Programming">Programming / Web Dev</option>
+                    <option value="Data Analysis">Data Analysis / Science</option>
+                    <option value="Graphics">Graphic Design / AutoCAD</option>
+                    <option value="Gaming">Gaming</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Temperature</label>
+                  <select
+                    className="form-control"
+                    value={editFormData.temperature}
+                    onChange={(e) => setEditFormData({ ...editFormData, temperature: e.target.value })}
+                  >
+                    <option value="HOT">HOT (Immediate buy)</option>
+                    <option value="WARM">WARM (Deciding soon)</option>
+                    <option value="COLD">COLD (Just inquiring)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Pain Points / Needs / Notes</label>
+                <textarea
+                  className="form-control"
+                  rows={2}
+                  placeholder="e.g. Needs strong battery and durable keyboard"
+                  value={editFormData.pain_point}
+                  onChange={(e) => setEditFormData({ ...editFormData, pain_point: e.target.value })}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setEditingLead(null)}
+                  disabled={isSavingEdit}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={isSavingEdit}
+                  style={{ gap: 8 }}
+                >
+                  <Save size={16} /> {isSavingEdit ? 'Saving Changes...' : 'Save Updates'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
 
       {/* Confirmation Modal for Lead Deletion (Manager only) */}
       {leadToDelete && (

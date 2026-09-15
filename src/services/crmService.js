@@ -201,6 +201,65 @@ export async function createLead(leadData, userId) {
   return newLead;
 }
 
+export async function updateLead(leadId, updateData, userId) {
+  const leads = await getLeads();
+  const lead = leads.find(l => l.lead_id === leadId);
+  if (!lead) throw new Error('Lead not found');
+
+  const now = new Date().toISOString();
+
+  // Allowed editable fields for a lead
+  const allowedFields = [
+    'name', 'phone', 'whatsapp', 'email', 'interest_type', 'specific_interest',
+    'budget_min', 'budget_max', 'purpose', 'condition_preference', 'pain_point',
+    'temperature', 'source_id', 'assigned_user_id'
+  ];
+
+  const patch = {};
+  allowedFields.forEach(field => {
+    if (updateData[field] !== undefined) {
+      patch[field] = updateData[field];
+    }
+  });
+  patch.updated_at = now;
+
+  const updatedLead = await updateRow('04_Leads', 'lead_id', leadId, patch);
+
+  // If name, phone, whatsapp, or email changed and customer_id exists, update customer record too
+  if (lead.customer_id && (patch.name || patch.phone || patch.whatsapp || patch.email)) {
+    try {
+      const custPatch = { updated_at: now };
+      if (patch.name) {
+        const parts = patch.name.trim().split(/\s+/);
+        custPatch.first_name = parts[0] || '';
+        custPatch.last_name = parts.slice(1).join(' ') || '';
+      }
+      if (patch.phone) custPatch.phone = patch.phone;
+      if (patch.whatsapp) custPatch.whatsapp = patch.whatsapp;
+      if (patch.email !== undefined) custPatch.email = patch.email;
+      await updateRow('03_Customers', 'customer_id', lead.customer_id, custPatch);
+    } catch (e) {
+      console.warn('Could not sync customer contact on lead edit:', e.message);
+    }
+  }
+
+  // Log activity
+  try {
+    await logActivity({
+      leadId,
+      customerId: lead.customer_id,
+      userId,
+      type: 'LEAD_UPDATED',
+      description: `Updated lead details for ${lead.display_id || leadId} (${patch.name || lead.name}).`,
+      outcome: 'Success'
+    });
+  } catch (e) {
+    console.warn('Failed to log lead update activity:', e.message);
+  }
+
+  return updatedLead;
+}
+
 function normalizePhone(num) {
   if (!num) return '';
   const cleaned = String(num).replace(/\D/g, '');
