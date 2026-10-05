@@ -6,7 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 const AppContext = createContext();
 
 // Pages that are only accessible to managers
-const MANAGER_ONLY_PATHS = ['/reports', '/analytics', '/admin'];
+const MANAGER_ONLY_PATHS = ['/analytics', '/admin'];
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);

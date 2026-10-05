@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
-import { Plus, Search, Filter, Phone, CheckCircle, ArrowRight, AlertCircle, ChevronDown, Check, Trash2, Edit3, X, Save } from 'lucide-react';
+import { Plus, Search, Filter, Phone, CheckCircle, ArrowRight, AlertCircle, ChevronDown, Check, Trash2, Edit3, X, Save, Calendar } from 'lucide-react';
+import { filterByPeriod } from '@/lib/dateUtils';
 
 export default function LeadsPage() {
   const { user, isManager } = useApp();
@@ -11,6 +12,7 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
   const [actionLoading, setActionLoading] = useState({});
   const [successMessage, setSuccessMessage] = useState(null);
   const [leadToDelete, setLeadToDelete] = useState(null);
@@ -159,7 +161,9 @@ export default function LeadsPage() {
     }
   };
 
-  const filteredLeads = leads.filter(lead => {
+  const periodFilteredLeads = filterByPeriod(leads, periodFilter, 'created_at');
+
+  const filteredLeads = periodFilteredLeads.filter(lead => {
     const matchesSearch = 
       (lead.name || '').toLowerCase().includes(search.toLowerCase()) ||
       (lead.phone || '').toLowerCase().includes(search.toLowerCase()) ||
@@ -189,8 +193,40 @@ export default function LeadsPage() {
         </div>
       )}
 
+      {/* Date Period Filter Bar (Week, Month, Year, All) */}
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 12 }}>
+        {[
+          { key: 'ALL', label: 'All Records' },
+          { key: 'WEEK', label: 'This Week' },
+          { key: 'MONTH', label: 'This Month' },
+          { key: 'YEAR', label: 'This Year' }
+        ].map(p => (
+          <button
+            key={p.key}
+            type="button"
+            onClick={() => setPeriodFilter(p.key)}
+            className="btn btn-secondary"
+            style={{
+              height: 32,
+              fontSize: 12,
+              padding: '0 14px',
+              borderRadius: 20,
+              backgroundColor: periodFilter === p.key ? 'var(--accent-color)' : 'transparent',
+              color: periodFilter === p.key ? '#fff' : 'var(--text-secondary)',
+              borderColor: periodFilter === p.key ? 'var(--accent-color)' : 'var(--border-color)',
+              fontWeight: periodFilter === p.key ? 700 : 500
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+          Showing <strong>{filteredLeads.length}</strong> lead{filteredLeads.length === 1 ? '' : 's'}
+        </span>
+      </div>
+
       {/* Filter and Search Bar */}
-      <div className="card" style={{ padding: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+      <div className="card" style={{ padding: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 20 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
           <Search size={16} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--text-secondary)' }} />
           <input 
@@ -218,6 +254,7 @@ export default function LeadsPage() {
           </select>
         </div>
       </div>
+
 
       {/* Leads List */}
       {loading ? (

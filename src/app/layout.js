@@ -4,7 +4,7 @@ import { AppProvider, useApp } from '@/context/AppContext';
 import '@/app/globals.css';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, CheckSquare, Target, Settings, Plus, LogOut, UserCheck } from 'lucide-react';
+import { Home, Users, CheckSquare, Target, Settings, Plus, LogOut, UserCheck, BarChart3 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 function LayoutShell({ children }) {
@@ -53,6 +53,9 @@ function LayoutShell({ children }) {
           </Link>
           <Link href="/followups" className={`btn btn-secondary ${pathname.startsWith('/followups') ? 'active' : ''}`} style={{ justifyContent: 'flex-start', border: 'none', background: pathname.startsWith('/followups') ? 'var(--accent-color-light)' : 'transparent', color: pathname.startsWith('/followups') ? 'var(--accent-color)' : 'inherit', gap: 10 }}>
             <CheckSquare size={18} /> Follow-ups
+          </Link>
+          <Link href="/reports" className={`btn btn-secondary ${pathname.startsWith('/reports') ? 'active' : ''}`} style={{ justifyContent: 'flex-start', border: 'none', background: pathname.startsWith('/reports') ? 'var(--accent-color-light)' : 'transparent', color: pathname.startsWith('/reports') ? 'var(--accent-color)' : 'inherit', gap: 10 }}>
+            <BarChart3 size={18} /> Reports
           </Link>
           <Link href="/setup" className={`btn btn-secondary ${pathname === '/setup' ? 'active' : ''}`} style={{ justifyContent: 'flex-start', border: 'none', background: pathname === '/setup' ? 'var(--accent-color-light)' : 'transparent', color: pathname === '/setup' ? 'var(--accent-color)' : 'inherit', gap: 10 }}>
             <Settings size={18} /> Setup
@@ -116,6 +119,10 @@ function LayoutShell({ children }) {
         <Link href="/followups" className={`nav-item ${pathname.startsWith('/followups') ? 'active' : ''}`}>
           <CheckSquare size={20} className="nav-icon" />
           <span>Follow-ups</span>
+        </Link>
+        <Link href="/reports" className={`nav-item ${pathname.startsWith('/reports') ? 'active' : ''}`}>
+          <BarChart3 size={20} className="nav-icon" />
+          <span>Reports</span>
         </Link>
         <Link href="/setup" className={`nav-item ${pathname === '/setup' ? 'active' : ''}`}>
           <Settings size={20} className="nav-icon" />

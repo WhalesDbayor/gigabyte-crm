@@ -4,12 +4,14 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { Target, CheckCircle2, XCircle, Calendar, Plus, MessageSquare, AlertCircle, ShoppingCart, Phone } from 'lucide-react';
+import { filterByPeriod } from '@/lib/dateUtils';
 
 export default function OpportunitiesPage() {
   const { user } = useApp();
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stageFilter, setStageFilter] = useState('ALL');
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
   
   // Modals state
   const [activeOpp, setActiveOpp] = useState(null);
@@ -175,7 +177,9 @@ export default function OpportunitiesPage() {
     setActiveCustomer(null);
   };
 
-  const filteredOpps = opportunities.filter(opp => {
+  const periodFilteredOpps = filterByPeriod(opportunities, periodFilter, 'created_at');
+
+  const filteredOpps = periodFilteredOpps.filter(opp => {
     if (stageFilter === 'ALL') return true;
     return opp.stage === stageFilter;
   });
@@ -187,6 +191,38 @@ export default function OpportunitiesPage() {
           <h1 className="page-title">Sales Pipeline</h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Manage client transactions, negotiations, and conversions.</p>
         </div>
+      </div>
+
+      {/* Date Period Filter Bar (Week, Month, Year, All) */}
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 12 }}>
+        {[
+          { key: 'ALL', label: 'All Records' },
+          { key: 'WEEK', label: 'This Week' },
+          { key: 'MONTH', label: 'This Month' },
+          { key: 'YEAR', label: 'This Year' }
+        ].map(p => (
+          <button
+            key={p.key}
+            type="button"
+            onClick={() => setPeriodFilter(p.key)}
+            className="btn btn-secondary"
+            style={{
+              height: 32,
+              fontSize: 12,
+              padding: '0 14px',
+              borderRadius: 20,
+              backgroundColor: periodFilter === p.key ? 'var(--accent-color)' : 'transparent',
+              color: periodFilter === p.key ? '#fff' : 'var(--text-secondary)',
+              borderColor: periodFilter === p.key ? 'var(--accent-color)' : 'var(--border-color)',
+              fontWeight: periodFilter === p.key ? 700 : 500
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+          Showing <strong>{filteredOpps.length}</strong> deal{filteredOpps.length === 1 ? '' : 's'}
+        </span>
       </div>
 
       {/* Stage Selector (Responsive filter bar) */}
@@ -210,6 +246,7 @@ export default function OpportunitiesPage() {
           </button>
         ))}
       </div>
+
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>Loading Pipeline...</div>

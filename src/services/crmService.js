@@ -1068,3 +1068,108 @@ export async function getLaptopMissionProgress() {
   };
 }
 
+// --- MONTHLY REPORTS & OVERVIEW ---
+export async function getMonthlyReportsData() {
+  const leads = await getLeads();
+  const opportunities = await getOpportunities();
+  const followups = await getFollowups();
+  const sales = await getSales();
+
+  // Helper to extract YYYY-MM
+  const getMonthKey = (dateStr) => {
+    if (!dateStr) return 'Unknown';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return 'Unknown';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+
+  const getMonthLabel = (key) => {
+    if (key === 'Unknown') return 'Undated';
+    const [year, month] = key.split('-');
+    const d = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
+    return d.toLocaleString('default', { month: 'long', year: 'numeric' });
+  };
+
+  // Collect all unique months from leads, opps, followups, sales
+  const monthKeysSet = new Set();
+  leads.forEach(l => l.created_at && monthKeysSet.add(getMonthKey(l.created_at)));
+  opportunities.forEach(o => o.created_at && monthKeysSet.add(getMonthKey(o.created_at)));
+  followups.forEach(f => {
+    if (f.created_at) monthKeysSet.add(getMonthKey(f.created_at));
+    if (f.due_date) monthKeysSet.add(getMonthKey(f.due_date));
+  });
+  sales.forEach(s => s.sale_date && monthKeysSet.add(getMonthKey(s.sale_date)));
+
+  // Always ensure current month exists
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  monthKeysSet.add(currentMonthKey);
+  monthKeysSet.delete('Unknown');
+
+  const sortedMonthKeys = Array.from(monthKeysSet).sort((a, b) => b.localeCompare(a));
+
+  const monthlyBreakdown = sortedMonthKeys.map(mKey => {
+    // 1. Walk-ins for this month (source_id === 'SRC-001' or name matching walk-in)
+    const monthLeads = leads.filter(l => getMonthKey(l.created_at) === mKey);
+    const walkIns = monthLeads.filter(l => l.source_id === 'SRC-001').length;
+    const totalLeads = monthLeads.length;
+
+    // 2. Unqualified leads in this month (leads with status === 'NEW' or 'LOST', not qualified)
+    const unqualifiedLeads = monthLeads.filter(l => l.status === 'NEW' || l.status === 'LOST').length;
+    const qualifiedLeads = monthLeads.filter(l => l.status === 'QUALIFIED' || l.status === 'CONVERTED').length;
+
+    // 3. Opportunities for this month
+    const monthOpps = opportunities.filter(o => getMonthKey(o.created_at) === mKey);
+    const wonOpps = monthOpps.filter(o => o.stage === 'WON').length;
+    const lostOpps = monthOpps.filter(o => o.stage === 'LOST').length;
+    const activeOpps = monthOpps.filter(o => o.stage !== 'WON' && o.stage !== 'LOST').length;
+    const wonValue = monthOpps.filter(o => o.stage === 'WON').reduce((acc, curr) => acc + (parseFloat(curr.estimated_value) || 0), 0);
+
+    // 4. Follow-ups for this month (based on created_at or due_date in that month)
+    const monthFollowups = followups.filter(f => getMonthKey(f.created_at) === mKey || getMonthKey(f.due_date) === mKey);
+    const successfulFollowups = monthFollowups.filter(f => f.status === 'Completed').length;
+    const pendingFollowups = monthFollowups.filter(f => f.status === 'Pending').length;
+
+    // 5. Sales revenue in this month
+    const monthSales = sales.filter(s => getMonthKey(s.sale_date) === mKey);
+    const monthlyRevenue = monthSales.reduce((acc, curr) => acc + (parseFloat(curr.total_amount) || 0), 0);
+
+    return {
+      monthKey: mKey,
+      monthLabel: getMonthLabel(mKey),
+      walkIns,
+      totalLeads,
+      unqualifiedLeads,
+      qualifiedLeads,
+      successfulFollowups,
+      pendingFollowups,
+      wonOpps,
+      lostOpps,
+      activeOpps,
+      wonValue,
+      monthlyRevenue,
+      totalFollowups: monthFollowups.length
+    };
+  });
+
+  // Overall lifetime summaries
+  const totals = {
+    totalWalkIns: leads.filter(l => l.source_id === 'SRC-001').length,
+    totalLeads: leads.length,
+    totalUnqualifiedLeads: leads.filter(l => l.status === 'NEW' || l.status === 'LOST').length,
+    totalQualifiedLeads: leads.filter(l => l.status === 'QUALIFIED' || l.status === 'CONVERTED').length,
+    totalSuccessfulFollowups: followups.filter(f => f.status === 'Completed').length,
+    totalPendingFollowups: followups.filter(f => f.status === 'Pending').length,
+    totalWonOpps: opportunities.filter(o => o.stage === 'WON').length,
+    totalLostOpps: opportunities.filter(o => o.stage === 'LOST').length,
+    totalActiveOpps: opportunities.filter(o => o.stage !== 'WON' && o.stage !== 'LOST').length,
+    totalRevenue: sales.reduce((acc, curr) => acc + (parseFloat(curr.total_amount) || 0), 0)
+  };
+
+  return {
+    monthlyBreakdown,
+    totals
+  };
+}
+
+

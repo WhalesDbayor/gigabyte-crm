@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { CheckSquare, Clock, AlertTriangle, Check, Phone, MessageSquare, Calendar, Plus, X, User } from 'lucide-react';
+import { filterByPeriod } from '@/lib/dateUtils';
 
 // Helper: compute "X days/weeks/months ago" from an ISO date
 function formatPatronageSince(isoDate) {
@@ -31,6 +32,7 @@ export default function FollowupsPage() {
   const [followups, setFollowups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('due'); // due | overdue | completed
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
 
   // Complete modal
   const [activeFollowup, setActiveFollowup] = useState(null);
@@ -90,9 +92,14 @@ export default function FollowupsPage() {
   const upcoming = followups.filter(f => f.status === 'Pending' && f.due_date > todayStr);
   const completed = followups.filter(f => f.status === 'Completed');
 
-  const displayList = tab === 'due'
+  const baseList = tab === 'due'
     ? [...overdue, ...dueToday, ...upcoming].sort((a, b) => a.due_date.localeCompare(b.due_date))
     : tab === 'overdue' ? overdue : completed;
+
+  // Period filter applies to completed tab (historical records); due/overdue tabs show all pending by urgency
+  const displayList = tab === 'completed'
+    ? filterByPeriod(baseList, periodFilter, 'completed_at')
+    : baseList;
 
   const openCompleteModal = (fup) => {
     setActiveFollowup(fup);
@@ -244,6 +251,40 @@ export default function FollowupsPage() {
           <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>COMPLETED</span>
         </div>
       </div>
+
+      {/* Period Filter — visible only on completed tab */}
+      {tab === 'completed' && (
+        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 12 }}>
+          {[
+            { key: 'ALL', label: 'All Records' },
+            { key: 'WEEK', label: 'This Week' },
+            { key: 'MONTH', label: 'This Month' },
+            { key: 'YEAR', label: 'This Year' }
+          ].map(p => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => setPeriodFilter(p.key)}
+              className="btn btn-secondary"
+              style={{
+                height: 32,
+                fontSize: 12,
+                padding: '0 14px',
+                borderRadius: 20,
+                backgroundColor: periodFilter === p.key ? 'var(--accent-color)' : 'transparent',
+                color: periodFilter === p.key ? '#fff' : 'var(--text-secondary)',
+                borderColor: periodFilter === p.key ? 'var(--accent-color)' : 'var(--border-color)',
+                fontWeight: periodFilter === p.key ? 700 : 500
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+            Showing <strong>{displayList.length}</strong> completed
+          </span>
+        </div>
+      )}
 
       {/* Follow-up List */}
       {loading ? (
