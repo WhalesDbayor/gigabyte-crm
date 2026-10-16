@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
-import { CheckSquare, Clock, AlertTriangle, Check, Phone, MessageSquare, Calendar, Plus, X, User } from 'lucide-react';
+import { CheckSquare, Clock, AlertTriangle, Check, Phone, MessageSquare, Calendar, Plus, X, User, Search, Filter } from 'lucide-react';
 import { filterByPeriod } from '@/lib/dateUtils';
 
 // Helper: compute "X days/weeks/months ago" from an ISO date
@@ -33,6 +33,8 @@ export default function FollowupsPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('due'); // due | overdue | completed
   const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
+  const [search, setSearch] = useState('');
+  const [customDate, setCustomDate] = useState('');
 
   // Complete modal
   const [activeFollowup, setActiveFollowup] = useState(null);
@@ -96,10 +98,45 @@ export default function FollowupsPage() {
     ? [...overdue, ...dueToday, ...upcoming].sort((a, b) => a.due_date.localeCompare(b.due_date))
     : tab === 'overdue' ? overdue : completed;
 
-  // Period filter applies to completed tab (historical records); due/overdue tabs show all pending by urgency
-  const displayList = tab === 'completed'
-    ? filterByPeriod(baseList, periodFilter, 'completed_at')
-    : baseList;
+  // Determine date key for filtering depending on tab (completed uses completed_at, pending tabs use due_date)
+  const dateKey = tab === 'completed' ? 'completed_at' : 'due_date';
+
+  // 1. Filter by Period (All, This Week, This Month, This Year)
+  const periodFiltered = periodFilter === 'ALL'
+    ? baseList
+    : filterByPeriod(baseList, periodFilter, dateKey);
+
+  // 2. Filter by specific custom date if selected
+  const dateFiltered = customDate
+    ? periodFiltered.filter(fup => {
+        const dVal = fup[dateKey] ? fup[dateKey].split('T')[0] : '';
+        return dVal === customDate;
+      })
+    : periodFiltered;
+
+  // 3. Filter by Search Query
+  const displayList = search.trim()
+    ? dateFiltered.filter(fup => {
+        const q = search.toLowerCase();
+        const custName = (fup.customer_name || '').toLowerCase();
+        const custPhone = (fup.customer_phone || '').toLowerCase();
+        const displayId = (fup.display_id || '').toLowerCase();
+        const method = (fup.method || '').toLowerCase();
+        const type = (fup.type || '').toLowerCase();
+        const detail = (fup.interest_detail || fup.notes || '').toLowerCase();
+        const outcomeTxt = (fup.outcome || '').toLowerCase();
+        const responseTxt = (fup.customer_response || '').toLowerCase();
+
+        return custName.includes(q) ||
+          custPhone.includes(q) ||
+          displayId.includes(q) ||
+          method.includes(q) ||
+          type.includes(q) ||
+          detail.includes(q) ||
+          outcomeTxt.includes(q) ||
+          responseTxt.includes(q);
+      })
+    : dateFiltered;
 
   const openCompleteModal = (fup) => {
     setActiveFollowup(fup);
@@ -252,39 +289,121 @@ export default function FollowupsPage() {
         </div>
       </div>
 
-      {/* Period Filter — visible only on completed tab */}
-      {tab === 'completed' && (
-        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 12 }}>
-          {[
-            { key: 'ALL', label: 'All Records' },
-            { key: 'WEEK', label: 'This Week' },
-            { key: 'MONTH', label: 'This Month' },
-            { key: 'YEAR', label: 'This Year' }
-          ].map(p => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => setPeriodFilter(p.key)}
-              className="btn btn-secondary"
-              style={{
-                height: 32,
-                fontSize: 12,
-                padding: '0 14px',
-                borderRadius: 20,
-                backgroundColor: periodFilter === p.key ? 'var(--accent-color)' : 'transparent',
-                color: periodFilter === p.key ? '#fff' : 'var(--text-secondary)',
-                borderColor: periodFilter === p.key ? 'var(--accent-color)' : 'var(--border-color)',
-                fontWeight: periodFilter === p.key ? 700 : 500
-              }}
-            >
-              {p.label}
-            </button>
-          ))}
-          <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
-            Showing <strong>{displayList.length}</strong> completed
+      {/* Search & Filter Bar */}
+      <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          {/* Search Input */}
+          <div style={{ position: 'relative', flex: 1, minWidth: 240 }}>
+            <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-secondary)' }} />
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Search customer name, phone, ID, notes..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ paddingLeft: 36, height: 40 }}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: 10,
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-secondary)'
+                }}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+
+          {/* Specific Date Filter */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ position: 'relative' }}>
+              <input
+                type="date"
+                className="form-control"
+                value={customDate}
+                onChange={(e) => setCustomDate(e.target.value)}
+                style={{ height: 40, fontSize: 13, minWidth: 150 }}
+                title="Filter by specific date"
+              />
+            </div>
+            {customDate && (
+              <button
+                type="button"
+                onClick={() => setCustomDate('')}
+                className="btn btn-secondary"
+                style={{ height: 40, padding: '0 10px', fontSize: 12 }}
+                title="Clear date"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Period Filter Pills & Count */}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', paddingTop: 4, borderTop: '1px solid var(--border-color)' }}>
+          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+            {[
+              { key: 'ALL', label: 'All Time' },
+              { key: 'WEEK', label: 'This Week' },
+              { key: 'MONTH', label: 'This Month' },
+              { key: 'YEAR', label: 'This Year' }
+            ].map(p => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => setPeriodFilter(p.key)}
+                className="btn btn-secondary"
+                style={{
+                  height: 30,
+                  fontSize: 12,
+                  padding: '0 12px',
+                  borderRadius: 20,
+                  backgroundColor: periodFilter === p.key ? 'var(--accent-color)' : 'transparent',
+                  color: periodFilter === p.key ? '#fff' : 'var(--text-secondary)',
+                  borderColor: periodFilter === p.key ? 'var(--accent-color)' : 'var(--border-color)',
+                  fontWeight: periodFilter === p.key ? 700 : 500
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+            Showing <strong>{displayList.length}</strong> follow-up{displayList.length === 1 ? '' : 's'}
+            {(search || customDate || periodFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setCustomDate('');
+                  setPeriodFilter('ALL');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--accent-color)',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  marginLeft: 8,
+                  textDecoration: 'underline'
+                }}
+              >
+                Reset filters
+              </button>
+            )}
           </span>
         </div>
-      )}
+      </div>
 
       {/* Follow-up List */}
       {loading ? (
