@@ -50,6 +50,14 @@ export function getThisMonthRange() {
   return { start, end };
 }
 
+// Start & End of Last Month
+export function getLastMonthRange() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
+  const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+  return { start, end };
+}
+
 // Start & End of Current Year
 export function getThisYearRange() {
   const now = new Date();
@@ -59,9 +67,9 @@ export function getThisYearRange() {
 }
 
 /**
- * Filter an array of items based on a date period ('ALL', 'TODAY', 'WEEK', 'MONTH', 'YEAR')
+ * Filter an array of items based on a date period ('ALL', 'TODAY', 'WEEK', 'MONTH', 'LAST_MONTH', 'YEAR')
  * @param {Array} items
- * @param {string} period - 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'YEAR'
+ * @param {string} period - 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'LAST_MONTH' | 'YEAR'
  * @param {string|Function} dateKeyOrFn - field name (e.g. 'created_at') or accessor function
  */
 export function filterByPeriod(items, period, dateKeyOrFn) {
@@ -71,6 +79,7 @@ export function filterByPeriod(items, period, dateKeyOrFn) {
   if (period === 'TODAY') range = getTodayRange();
   else if (period === 'WEEK') range = getThisWeekRange();
   else if (period === 'MONTH') range = getThisMonthRange();
+  else if (period === 'LAST_MONTH') range = getLastMonthRange();
   else if (period === 'YEAR') range = getThisYearRange();
   else return items;
 

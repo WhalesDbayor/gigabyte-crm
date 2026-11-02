@@ -199,6 +199,7 @@ export default function LeadsPage() {
           { key: 'ALL', label: 'All Records' },
           { key: 'WEEK', label: 'This Week' },
           { key: 'MONTH', label: 'This Month' },
+          { key: 'LAST_MONTH', label: 'Last Month' },
           { key: 'YEAR', label: 'This Year' }
         ].map(p => (
           <button

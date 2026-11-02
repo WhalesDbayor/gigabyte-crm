@@ -355,6 +355,7 @@ export default function FollowupsPage() {
               { key: 'ALL', label: 'All Time' },
               { key: 'WEEK', label: 'This Week' },
               { key: 'MONTH', label: 'This Month' },
+              { key: 'LAST_MONTH', label: 'Last Month' },
               { key: 'YEAR', label: 'This Year' }
             ].map(p => (
               <button
