@@ -124,7 +124,8 @@ export default function LoginPage() {
         <div style={{ marginTop: 24, borderTop: '1px solid rgba(0,0,0,0.05)', paddingTop: 16, fontSize: 11, color: 'var(--text-secondary)', textAlign: 'left' }}>
           <strong>Demo logins:</strong>
           <ul style={{ paddingLeft: 16, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <li>Sales: <code>sales@gigabyte.com</code> / <code>gigabyte123</code></li>
+            <li>Sales (CRO): <code>sales@gigabyte.com</code> / <code>gigabyte123</code></li>
+            <li>In-House / Inventory: <code>inventory@gigabyte.com</code> / <code>gigabyte123</code></li>
             <li>Manager: <code>manager@gigabyte.com</code> / <code>gigaby*****</code></li>
           </ul>
         </div>

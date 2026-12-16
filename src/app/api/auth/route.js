@@ -22,6 +22,17 @@ const MOCK_USERS = [
     department: 'Sales',
     branch: 'Branch 001',
     status: 'ACTIVE'
+  },
+  {
+    user_id: 'usr-inventory-333',
+    first_name: 'Account & Inventory',
+    last_name: 'Officer',
+    email: 'inventory@gigabyte.com',
+    role_id: 'in_house_officer',
+    role_name: 'Account & Inventory Officer',
+    department: 'Operations & Inventory',
+    branch: 'Branch 001',
+    status: 'ACTIVE'
   }
 ];
 
@@ -34,7 +45,7 @@ export async function POST(request) {
     if (!user || password !== 'gigabyte123') {
       return NextResponse.json({
         success: false,
-        error: 'Invalid email or password. Use email: manager@gigabyte.com or sales@gigabyte.com with password: gigabyte123'
+        error: 'Invalid email or password. Use manager@gigabyte.com, sales@gigabyte.com, or inventory@gigabyte.com with password: gigabyte123'
       }, { status: 401 });
     }
 

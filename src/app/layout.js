@@ -4,7 +4,7 @@ import { AppProvider, useApp } from '@/context/AppContext';
 import '@/app/globals.css';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Users, CheckSquare, Target, Settings, Plus, LogOut, UserCheck, BarChart3 } from 'lucide-react';
+import { Home, Users, CheckSquare, Target, Settings, Plus, LogOut, UserCheck, BarChart3, PackageCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 function LayoutShell({ children }) {
@@ -34,6 +34,8 @@ function LayoutShell({ children }) {
   // If not logged in and not on login, show nothing (redirect handled by AppContext)
   if (!user) return null;
 
+  const isInHouseOfficer = user.role_id === 'in_house_officer';
+
   return (
     <div className="app-container">
       {/* Desktop Sidebar Navigation */}
@@ -49,20 +51,27 @@ function LayoutShell({ children }) {
         </div>
 
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 5, flex: 1 }}>
-          <Link href="/" className={`sidebar-nav-link ${pathname === '/' ? 'active' : ''}`}>
-            <Home size={18} /> Home
-          </Link>
-          <Link href="/leads" className={`sidebar-nav-link ${pathname.startsWith('/leads') ? 'active' : ''}`}>
-            <Users size={18} /> Leads
-          </Link>
-          <Link href="/opportunities" className={`sidebar-nav-link ${pathname.startsWith('/opportunities') ? 'active' : ''}`}>
-            <Target size={18} /> Opportunities
-          </Link>
-          <Link href="/followups" className={`sidebar-nav-link ${pathname.startsWith('/followups') ? 'active' : ''}`}>
-            <CheckSquare size={18} /> Follow-ups
-          </Link>
-          <Link href="/reports" className={`sidebar-nav-link ${pathname.startsWith('/reports') ? 'active' : ''}`}>
-            <BarChart3 size={18} /> Reports
+          {!isInHouseOfficer && (
+            <>
+              <Link href="/" className={`sidebar-nav-link ${pathname === '/' ? 'active' : ''}`}>
+                <Home size={18} /> Home
+              </Link>
+              <Link href="/leads" className={`sidebar-nav-link ${pathname.startsWith('/leads') ? 'active' : ''}`}>
+                <Users size={18} /> Leads
+              </Link>
+              <Link href="/opportunities" className={`sidebar-nav-link ${pathname.startsWith('/opportunities') ? 'active' : ''}`}>
+                <Target size={18} /> Opportunities
+              </Link>
+              <Link href="/followups" className={`sidebar-nav-link ${pathname.startsWith('/followups') ? 'active' : ''}`}>
+                <CheckSquare size={18} /> Follow-ups
+              </Link>
+              <Link href="/reports" className={`sidebar-nav-link ${pathname.startsWith('/reports') ? 'active' : ''}`}>
+                <BarChart3 size={18} /> Reports
+              </Link>
+            </>
+          )}
+          <Link href="/in-house" className={`sidebar-nav-link ${pathname.startsWith('/in-house') ? 'active' : ''}`}>
+            <PackageCheck size={18} /> In-House
           </Link>
           <Link href="/setup" className={`sidebar-nav-link ${pathname === '/setup' ? 'active' : ''}`}>
             <Settings size={18} /> Setup
@@ -106,32 +115,42 @@ function LayoutShell({ children }) {
         {children}
       </main>
 
-      {/* Mobile Floating Action Button */}
-      <button onClick={() => router.push('/leads/new')} className="fab" aria-label="Add Walk-In Lead">
-        <Plus size={24} />
-      </button>
+      {/* Mobile Floating Action Button (CRM only) */}
+      {!isInHouseOfficer && (
+        <button onClick={() => router.push('/leads/new')} className="fab" aria-label="Add Walk-In Lead">
+          <Plus size={24} />
+        </button>
+      )}
 
       {/* Mobile Bottom Tab Navigation */}
       <nav className="bottom-nav">
-        <Link href="/" className={`nav-item ${pathname === '/' ? 'active' : ''}`}>
-          <Home size={20} className="nav-icon" />
-          <span>Home</span>
-        </Link>
-        <Link href="/leads" className={`nav-item ${pathname.startsWith('/leads') ? 'active' : ''}`}>
-          <Users size={20} className="nav-icon" />
-          <span>Leads</span>
-        </Link>
-        <Link href="/opportunities" className={`nav-item ${pathname.startsWith('/opportunities') ? 'active' : ''}`}>
-          <Target size={20} className="nav-icon" />
-          <span>Pipeline</span>
-        </Link>
-        <Link href="/followups" className={`nav-item ${pathname.startsWith('/followups') ? 'active' : ''}`}>
-          <CheckSquare size={20} className="nav-icon" />
-          <span>Follow-ups</span>
-        </Link>
-        <Link href="/reports" className={`nav-item ${pathname.startsWith('/reports') ? 'active' : ''}`}>
-          <BarChart3 size={20} className="nav-icon" />
-          <span>Reports</span>
+        {!isInHouseOfficer && (
+          <>
+            <Link href="/" className={`nav-item ${pathname === '/' ? 'active' : ''}`}>
+              <Home size={20} className="nav-icon" />
+              <span>Home</span>
+            </Link>
+            <Link href="/leads" className={`nav-item ${pathname.startsWith('/leads') ? 'active' : ''}`}>
+              <Users size={20} className="nav-icon" />
+              <span>Leads</span>
+            </Link>
+            <Link href="/opportunities" className={`nav-item ${pathname.startsWith('/opportunities') ? 'active' : ''}`}>
+              <Target size={20} className="nav-icon" />
+              <span>Pipeline</span>
+            </Link>
+            <Link href="/followups" className={`nav-item ${pathname.startsWith('/followups') ? 'active' : ''}`}>
+              <CheckSquare size={20} className="nav-icon" />
+              <span>Follow-ups</span>
+            </Link>
+            <Link href="/reports" className={`nav-item ${pathname.startsWith('/reports') ? 'active' : ''}`}>
+              <BarChart3 size={20} className="nav-icon" />
+              <span>Reports</span>
+            </Link>
+          </>
+        )}
+        <Link href="/in-house" className={`nav-item ${pathname.startsWith('/in-house') ? 'active' : ''}`}>
+          <PackageCheck size={20} className="nav-icon" />
+          <span>In-House</span>
         </Link>
         <Link href="/setup" className={`nav-item ${pathname === '/setup' ? 'active' : ''}`}>
           <Settings size={20} className="nav-icon" />

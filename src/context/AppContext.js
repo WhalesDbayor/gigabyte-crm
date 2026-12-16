@@ -7,6 +7,7 @@ const AppContext = createContext();
 
 // Pages that are only accessible to managers
 const MANAGER_ONLY_PATHS = ['/analytics', '/admin'];
+const IN_HOUSE_ALLOWED_PATHS = ['/in-house', '/setup'];
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -44,6 +45,15 @@ export function AppProvider({ children }) {
     }
 
     if (user) {
+      // Dedicated In-House / Inventory officer workspace guard
+      if (user.role_id === 'in_house_officer') {
+        const allowedForInHouse = IN_HOUSE_ALLOWED_PATHS.some(p => pathname.startsWith(p));
+        if (!allowedForInHouse) {
+          router.push('/in-house');
+          return;
+        }
+      }
+
       // Role-based route guard
       const isManagerOnlyPath = MANAGER_ONLY_PATHS.some(p => pathname.startsWith(p));
       if (isManagerOnlyPath && user.role_id !== 'manager') {
@@ -85,7 +95,7 @@ export function AppProvider({ children }) {
       if (data.success) {
         setUser(data.user);
         localStorage.setItem('crm_user', JSON.stringify(data.user));
-        router.push('/');
+        router.push(data.user?.role_id === 'in_house_officer' ? '/in-house' : '/');
         return { success: true };
       } else {
         return { success: false, error: data.error };

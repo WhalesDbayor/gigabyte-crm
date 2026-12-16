@@ -19,8 +19,51 @@ export const SCHEMAS = {
   '14_Partners': ['partner_id', 'display_id', 'name', 'partner_type', 'organization', 'phone', 'email', 'location', 'referral_code', 'assigned_user', 'status', 'created_at'],
   '15_Corporates': ['corporate_id', 'display_id', 'organization_name', 'industry', 'contact_person', 'position', 'phone', 'email', 'address', 'technology_needs', 'estimated_value', 'procurement_cycle', 'assigned_user', 'status', 'last_contact', 'next_followup', 'created_at'],
   '16_AuditLogs': ['audit_id', 'user_id', 'action', 'entity_type', 'entity_id', 'field_changed', 'old_value', 'new_value', 'timestamp', 'ip_device_reference'],
-  '17_Settings': ['key', 'value', 'updated_at']
+  '17_Settings': ['key', 'value', 'updated_at'],
+  '18_InHouseBorrowings': [
+    'borrowing_id', 'display_id', 'item_name', 'item_category', 'serial_or_asset_tag',
+    'quantity', 'borrower_name', 'borrower_role', 'borrower_phone',
+    'custodian_role', 'custodian_name', 'purpose',
+    'borrowed_at', 'expected_return_date', 'status',
+    'returned_at', 'returned_to', 'return_condition', 'notes',
+    'logged_by_user_id', 'created_at', 'updated_at'
+  ]
 };
+
+const verifiedSheets = new Set();
+
+// Ensure an individual sheet tab and its header row exist without touching other sheets
+export async function ensureSheetExists(sheetName) {
+  if (verifiedSheets.has(sheetName)) return true;
+
+  const config = getCredentials();
+  if (!config) throw new Error('Not Configured');
+  const headers = SCHEMAS[sheetName];
+  if (!headers) throw new Error(`Unknown sheet ${sheetName}`);
+
+  const service = getSheetsClient();
+  const meta = await service.spreadsheets.get({ spreadsheetId: config.spreadsheetId });
+  const existingTitles = meta.data.sheets.map(s => s.properties.title);
+
+  if (!existingTitles.includes(sheetName)) {
+    await service.spreadsheets.batchUpdate({
+      spreadsheetId: config.spreadsheetId,
+      requestBody: {
+        requests: [{ addSheet: { properties: { title: sheetName } } }]
+      }
+    });
+
+    await service.spreadsheets.values.update({
+      spreadsheetId: config.spreadsheetId,
+      range: `${sheetName}!A1`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [headers] }
+    });
+  }
+
+  verifiedSheets.add(sheetName);
+  return true;
+}
 
 export function getCredentials() {
   const key = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
