@@ -42,29 +42,17 @@ export default function LoginPage() {
         maxWidth: 400,
         width: '100%',
         padding: '32px 24px',
-        backgroundColor: 'rgba(255, 255, 255, 0.65)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        border: '1px solid rgba(255, 255, 255, 0.4)',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.05)',
         textAlign: 'center'
       }}>
         {/* Brand Logo */}
-        <div style={{
-          width: 50,
-          height: 50,
-          backgroundColor: 'var(--accent-color)',
-          borderRadius: 12,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'white',
-          fontWeight: 'bold',
-          fontSize: 24,
-          margin: '0 auto 16px',
-          boxShadow: '0 4px 14px rgba(131,195,38,0.4)'
+        <div className="brand-logo-wrap" style={{
+          width: 60,
+          height: 60,
+          borderRadius: 16,
+          padding: 9,
+          margin: '0 auto 16px'
         }}>
-          G
+          <img src="/logo.png" alt="Gigabyte CRM" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
         
         <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>Gigabyte CRM</h2>

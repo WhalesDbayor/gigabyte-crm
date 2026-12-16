@@ -14,8 +14,8 @@ const MOCK_USERS = [
   },
   {
     user_id: 'usr-sales-222',
-    first_name: 'Oyinlade',
-    last_name: 'Omokanye',
+    first_name: 'Afolabi',
+    last_name: 'Damilola',
     email: 'sales@gigabyte.com',
     role_id: 'sales_officer',
     role_name: 'Sales/Customer Relations',

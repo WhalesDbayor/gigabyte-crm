@@ -20,7 +20,13 @@ export function AppProvider({ children }) {
     const storedUser = localStorage.getItem('crm_user');
     if (storedUser) {
       try {
-        setUser(JSON.parse(storedUser));
+        const parsed = JSON.parse(storedUser);
+        if (parsed?.user_id === 'usr-sales-222' && parsed.first_name === 'Oyinlade') {
+          parsed.first_name = 'Afolabi';
+          parsed.last_name = 'Damilola';
+          localStorage.setItem('crm_user', JSON.stringify(parsed));
+        }
+        setUser(parsed);
       } catch {
         localStorage.removeItem('crm_user');
       }

@@ -188,8 +188,10 @@ export default function Dashboard() {
       {/* Header */}
       <div className="header-bar">
         <div>
-          <h1 className="page-title">Welcome, Oyinlade</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Let's convert today's enquiries into happy customers.</p>
+          <h1 className="page-title">
+            Welcome, {user?.first_name ? `${user.first_name}${user.last_name ? ` ${user.last_name}` : ''}` : 'Afolabi Damilola'}
+          </h1>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Let&apos;s convert today&apos;s enquiries into happy customers.</p>
         </div>
         <Link href="/leads/new" className="btn btn-primary" style={{ gap: 8 }}>
           <Plus size={16} /> Capture Walk-In
