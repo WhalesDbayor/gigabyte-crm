@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
 import { Plus, Search, Filter, Phone, CheckCircle, ArrowRight, AlertCircle, ChevronDown, Check, Trash2, Edit3, X, Save, Calendar } from 'lucide-react';
-import { filterByPeriod } from '@/lib/dateUtils';
+import { filterByPeriod, formatEntryDate, matchesDateFilter } from '@/lib/dateUtils';
 
 export default function LeadsPage() {
   const { user, isManager } = useApp();
@@ -12,7 +12,8 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'LAST_MONTH' | 'YEAR'
+  const [customDate, setCustomDate] = useState('');
   const [actionLoading, setActionLoading] = useState({});
   const [successMessage, setSuccessMessage] = useState(null);
   const [leadToDelete, setLeadToDelete] = useState(null);
@@ -170,8 +171,9 @@ export default function LeadsPage() {
       (lead.display_id || '').toLowerCase().includes(search.toLowerCase());
       
     const matchesStatus = statusFilter === 'ALL' || lead.status === statusFilter;
+    const matchesDate = matchesDateFilter(lead.created_at, customDate);
     
-    return matchesSearch && matchesStatus;
+    return matchesSearch && matchesStatus && matchesDate;
   });
 
   return (
@@ -193,10 +195,11 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {/* Date Period Filter Bar (Week, Month, Year, All) */}
+      {/* Date Period Filter Bar (Today, Week, Month, Year, All) */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 12 }}>
         {[
           { key: 'ALL', label: 'All Records' },
+          { key: 'TODAY', label: 'Today' },
           { key: 'WEEK', label: 'This Week' },
           { key: 'MONTH', label: 'This Month' },
           { key: 'LAST_MONTH', label: 'Last Month' },
@@ -223,6 +226,28 @@ export default function LeadsPage() {
         ))}
         <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
           Showing <strong>{filteredLeads.length}</strong> lead{filteredLeads.length === 1 ? '' : 's'}
+          {(search || statusFilter !== 'ALL' || periodFilter !== 'ALL' || customDate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('ALL');
+                setPeriodFilter('ALL');
+                setCustomDate('');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-color)',
+                cursor: 'pointer',
+                fontSize: 12,
+                marginLeft: 8,
+                textDecoration: 'underline'
+              }}
+            >
+              Reset
+            </button>
+          )}
         </span>
       </div>
 
@@ -240,7 +265,26 @@ export default function LeadsPage() {
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <input
+            type="date"
+            className="form-control"
+            value={customDate}
+            onChange={(e) => setCustomDate(e.target.value)}
+            style={{ width: 155, height: 40, fontSize: 13 }}
+            title="Filter by date entered"
+            aria-label="Filter leads by date entered"
+          />
+          {customDate && (
+            <button
+              type="button"
+              onClick={() => setCustomDate('')}
+              className="btn btn-secondary"
+              style={{ height: 40, padding: '0 10px', fontSize: 12 }}
+            >
+              Clear
+            </button>
+          )}
           <select 
             className="form-control" 
             value={statusFilter}
@@ -303,6 +347,11 @@ export default function LeadsPage() {
                       &ldquo;{lead.pain_point}&rdquo;
                     </div>
                   )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                  <Calendar size={13} />
+                  <span>Entered: <strong>{formatEntryDate(lead.created_at)}</strong></span>
                 </div>
               </div>
 
@@ -398,7 +447,9 @@ export default function LeadsPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid var(--border-color)', paddingBottom: 12 }}>
               <div>
                 <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>Edit Lead Details</h3>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>ID: {editingLead.display_id}</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  ID: {editingLead.display_id} • Entered: {formatEntryDate(editingLead.created_at)}
+                </span>
               </div>
               <button
                 type="button"

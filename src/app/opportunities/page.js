@@ -3,15 +3,17 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/context/AppContext';
-import { Target, CheckCircle2, XCircle, Calendar, Plus, MessageSquare, AlertCircle, ShoppingCart, Phone } from 'lucide-react';
-import { filterByPeriod } from '@/lib/dateUtils';
+import { Target, CheckCircle2, XCircle, Calendar, Plus, MessageSquare, AlertCircle, ShoppingCart, Phone, Search, X } from 'lucide-react';
+import { filterByPeriod, formatEntryDate, matchesDateFilter } from '@/lib/dateUtils';
 
 export default function OpportunitiesPage() {
   const { user } = useApp();
   const [opportunities, setOpportunities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stageFilter, setStageFilter] = useState('ALL');
-  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'LAST_MONTH' | 'YEAR'
+  const [search, setSearch] = useState('');
+  const [customDate, setCustomDate] = useState('');
   
   // Modals state
   const [activeOpp, setActiveOpp] = useState(null);
@@ -180,8 +182,24 @@ export default function OpportunitiesPage() {
   const periodFilteredOpps = filterByPeriod(opportunities, periodFilter, 'created_at');
 
   const filteredOpps = periodFilteredOpps.filter(opp => {
-    if (stageFilter === 'ALL') return true;
-    return opp.stage === stageFilter;
+    const matchesStage = stageFilter === 'ALL' || opp.stage === stageFilter;
+    const matchesDate = matchesDateFilter(opp.created_at, customDate);
+
+    if (!search.trim()) return matchesStage && matchesDate;
+
+    const q = search.toLowerCase();
+    const cust = customers[opp.customer_id];
+    const custName = cust ? `${cust.first_name || ''} ${cust.last_name || ''}`.toLowerCase() : '';
+    const custPhone = cust ? (cust.phone || '').toLowerCase() : '';
+    const matchesSearch =
+      (opp.display_id || '').toLowerCase().includes(q) ||
+      (opp.title || '').toLowerCase().includes(q) ||
+      (opp.category || '').toLowerCase().includes(q) ||
+      (opp.notes || '').toLowerCase().includes(q) ||
+      custName.includes(q) ||
+      custPhone.includes(q);
+
+    return matchesStage && matchesDate && matchesSearch;
   });
 
   return (
@@ -193,10 +211,11 @@ export default function OpportunitiesPage() {
         </div>
       </div>
 
-      {/* Date Period Filter Bar (Week, Month, Year, All) */}
+      {/* Date Period Filter Bar (Today, Week, Month, Year, All) */}
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6, marginBottom: 12 }}>
         {[
           { key: 'ALL', label: 'All Records' },
+          { key: 'TODAY', label: 'Today' },
           { key: 'WEEK', label: 'This Week' },
           { key: 'MONTH', label: 'This Month' },
           { key: 'LAST_MONTH', label: 'Last Month' },
@@ -223,7 +242,83 @@ export default function OpportunitiesPage() {
         ))}
         <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center', marginLeft: 'auto', whiteSpace: 'nowrap' }}>
           Showing <strong>{filteredOpps.length}</strong> deal{filteredOpps.length === 1 ? '' : 's'}
+          {(search || stageFilter !== 'ALL' || periodFilter !== 'ALL' || customDate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setStageFilter('ALL');
+                setPeriodFilter('ALL');
+                setCustomDate('');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-color)',
+                cursor: 'pointer',
+                fontSize: 12,
+                marginLeft: 8,
+                textDecoration: 'underline'
+              }}
+            >
+              Reset
+            </button>
+          )}
         </span>
+      </div>
+
+      {/* Search & Specific Entry Date Filter */}
+      <div className="card" style={{ padding: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 12 }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
+          <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-secondary)' }} />
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Search deal ID, title, customer, phone..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ paddingLeft: 36, height: 40 }}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              style={{
+                position: 'absolute',
+                right: 10,
+                top: 10,
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--text-secondary)'
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <input
+            type="date"
+            className="form-control"
+            value={customDate}
+            onChange={(e) => setCustomDate(e.target.value)}
+            style={{ height: 40, fontSize: 13, minWidth: 155 }}
+            title="Filter by date entered"
+            aria-label="Filter opportunities by date entered"
+          />
+          {customDate && (
+            <button
+              type="button"
+              onClick={() => setCustomDate('')}
+              className="btn btn-secondary"
+              style={{ height: 40, padding: '0 10px', fontSize: 12 }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Stage Selector (Responsive filter bar) */}
@@ -295,9 +390,15 @@ export default function OpportunitiesPage() {
                   {opp.notes && <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Note: {opp.notes}</div>}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
-                  <Calendar size={14} />
-                  <span>Expected Close: {opp.expected_close_date || 'Not Set'}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <Calendar size={14} />
+                    <span>Entered: <strong>{formatEntryDate(opp.created_at)}</strong></span>
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <Calendar size={14} />
+                    <span>Expected Close: {opp.expected_close_date || 'Not Set'}</span>
+                  </span>
                 </div>
               </div>
 

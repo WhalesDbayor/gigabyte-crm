@@ -6,16 +6,56 @@ export function parseDate(val) {
   if (!val) return null;
   const str = String(val).trim();
   if (!str) return null;
+
+  // Parse date-only YYYY-MM-DD in local time to avoid UTC midnight off-by-one shifts
+  const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnlyMatch) {
+    const [, y, m, d] = dateOnlyMatch;
+    return new Date(Number(y), Number(m) - 1, Number(d), 0, 0, 0, 0);
+  }
+
   const d = new Date(str);
   return isNaN(d.getTime()) ? null : d;
+}
+
+// Extract local YYYY-MM-DD key for exact date matching and date inputs
+export function toLocalDateKey(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+
+  const d = typeof val === 'string' ? parseDate(val) : val;
+  if (!d || isNaN(d.getTime())) return '';
+
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+// Check whether a record date matches a YYYY-MM-DD date picker filter
+export function matchesDateFilter(val, targetDateStr) {
+  if (!targetDateStr) return true;
+  return toLocalDateKey(val) === targetDateStr;
+}
+
+// Format a stored date or ISO timestamp for UI display (e.g. "Dec 16, 2026")
+export function formatEntryDate(val) {
+  const d = val instanceof Date ? val : parseDate(val);
+  if (!d || isNaN(d.getTime())) return 'Not recorded';
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
 }
 
 // Format a date to standard YYYY-MM-DD
 export function toISODateString(date) {
   if (!date) return '';
-  const d = typeof date === 'string' ? new Date(date) : date;
-  if (isNaN(d.getTime())) return '';
-  return d.toISOString().split('T')[0];
+  const d = typeof date === 'string' ? parseDate(date) : date;
+  if (!d || isNaN(d.getTime())) return '';
+  return toLocalDateKey(d);
 }
 
 // Start & End of Today

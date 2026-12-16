@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { ChevronRight, ChevronLeft, Save, Sparkles, Search, X, User, RefreshCw, AlertCircle } from 'lucide-react';
+import { formatEntryDate } from '@/lib/dateUtils';
 
 export default function NewLeadPage() {
   const router = useRouter();
@@ -545,6 +546,7 @@ export default function NewLeadPage() {
             <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16 }}>Review Walk-in Details</h3>
             <div style={{ backgroundColor: 'var(--bg-primary)', padding: 16, borderRadius: 8, fontSize: 13, marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div><strong>Name:</strong> {name}</div>
+              <div><strong>Date Entered:</strong> {formatEntryDate(new Date())}</div>
               <div><strong>Contact:</strong> {phone} {whatsapp ? `(WA: ${whatsapp})` : ''}</div>
               <div><strong>Interest:</strong> {interestType} {specificInterest ? `(${specificInterest})` : ''}</div>
               <div><strong>Condition:</strong> {conditionPreference}</div>

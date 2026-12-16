@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { CheckSquare, Clock, AlertTriangle, Check, Phone, MessageSquare, Calendar, Plus, X, User, Search, Filter } from 'lucide-react';
-import { filterByPeriod } from '@/lib/dateUtils';
+import { filterByPeriod, formatEntryDate, matchesDateFilter, toLocalDateKey } from '@/lib/dateUtils';
 
 // Helper: compute "X days/weeks/months ago" from an ISO date
 function formatPatronageSince(isoDate) {
@@ -32,9 +32,10 @@ export default function FollowupsPage() {
   const [followups, setFollowups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('due'); // due | overdue | completed
-  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'WEEK' | 'MONTH' | 'YEAR'
+  const [periodFilter, setPeriodFilter] = useState('ALL'); // 'ALL' | 'TODAY' | 'WEEK' | 'MONTH' | 'LAST_MONTH' | 'YEAR'
   const [search, setSearch] = useState('');
   const [customDate, setCustomDate] = useState('');
+  const [dateFilterMode, setDateFilterMode] = useState('schedule'); // 'schedule' (due/completed) | 'created' (date entered)
 
   // Complete modal
   const [activeFollowup, setActiveFollowup] = useState(null);
@@ -87,7 +88,7 @@ export default function FollowupsPage() {
     } catch (e) { /* silent */ }
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toLocalDateKey(new Date());
 
   const dueToday = followups.filter(f => f.status === 'Pending' && f.due_date === todayStr);
   const overdue = followups.filter(f => f.status === 'Pending' && f.due_date < todayStr);
@@ -98,20 +99,19 @@ export default function FollowupsPage() {
     ? [...overdue, ...dueToday, ...upcoming].sort((a, b) => a.due_date.localeCompare(b.due_date))
     : tab === 'overdue' ? overdue : completed;
 
-  // Determine date key for filtering depending on tab (completed uses completed_at, pending tabs use due_date)
-  const dateKey = tab === 'completed' ? 'completed_at' : 'due_date';
+  // Determine date key for filtering depending on mode ('created' uses created_at; 'schedule' uses completed_at or due_date)
+  const dateKey = dateFilterMode === 'created'
+    ? 'created_at'
+    : (tab === 'completed' ? 'completed_at' : 'due_date');
 
-  // 1. Filter by Period (All, This Week, This Month, This Year)
+  // 1. Filter by Period (All, Today, This Week, This Month, Last Month, This Year)
   const periodFiltered = periodFilter === 'ALL'
     ? baseList
     : filterByPeriod(baseList, periodFilter, dateKey);
 
   // 2. Filter by specific custom date if selected
   const dateFiltered = customDate
-    ? periodFiltered.filter(fup => {
-        const dVal = fup[dateKey] ? fup[dateKey].split('T')[0] : '';
-        return dVal === customDate;
-      })
+    ? periodFiltered.filter(fup => matchesDateFilter(fup[dateKey], customDate))
     : periodFiltered;
 
   // 3. Filter by Search Query
@@ -323,7 +323,18 @@ export default function FollowupsPage() {
           </div>
 
           {/* Specific Date Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <select
+              className="form-control"
+              value={dateFilterMode}
+              onChange={(e) => setDateFilterMode(e.target.value)}
+              style={{ height: 40, fontSize: 12, width: 145 }}
+              title="Choose which date field to filter by"
+              aria-label="Date field to filter by"
+            >
+              <option value="schedule">{tab === 'completed' ? 'Completed Date' : 'Due Date'}</option>
+              <option value="created">Date Entered</option>
+            </select>
             <div style={{ position: 'relative' }}>
               <input
                 type="date"
@@ -353,6 +364,7 @@ export default function FollowupsPage() {
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
             {[
               { key: 'ALL', label: 'All Time' },
+              { key: 'TODAY', label: 'Today' },
               { key: 'WEEK', label: 'This Week' },
               { key: 'MONTH', label: 'This Month' },
               { key: 'LAST_MONTH', label: 'Last Month' },
@@ -465,6 +477,15 @@ export default function FollowupsPage() {
                       <Calendar size={13} style={{ color: 'var(--text-tertiary)' }} />
                       <span>Due: <strong>{fup.due_date}</strong> {fup.due_time ? `at ${fup.due_time}` : ''}</span>
                     </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Calendar size={13} style={{ color: 'var(--text-tertiary)' }} />
+                        <span>Entered: <strong>{formatEntryDate(fup.created_at)}</strong></span>
+                      </span>
+                      {fup.status === 'Completed' && fup.completed_at && (
+                        <span>Completed: <strong>{formatEntryDate(fup.completed_at)}</strong></span>
+                      )}
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       {fup.method === 'WhatsApp' ? <MessageSquare size={13} style={{ color: '#25D366' }} /> : <Phone size={13} style={{ color: 'var(--accent-color)' }} />}
                       <span>Method: <strong>{fup.method}</strong> {fup.customer_phone ? `(${fup.customer_phone})` : ''}</span>
@@ -502,7 +523,10 @@ export default function FollowupsPage() {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div className="card" style={{ maxWidth: 480, width: '100%', margin: 0, maxHeight: '92vh', overflowY: 'auto', backgroundColor: 'rgba(255,255,255,0.97)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 800 }}>New Custom Follow-up</h3>
+              <div>
+                <h3 style={{ fontSize: 16, fontWeight: 800 }}>New Custom Follow-up</h3>
+                <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Date Entered: {formatEntryDate(new Date())}</span>
+              </div>
               <button onClick={() => { setShowNewModal(false); resetNewModal(); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
                 <X size={20} />
               </button>

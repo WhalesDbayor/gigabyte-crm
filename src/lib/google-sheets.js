@@ -132,8 +132,20 @@ export async function appendRow(sheetName, data) {
     }
   } catch (e) {}
 
+  const nowIso = new Date().toISOString();
+  const enrichedData = { ...data };
+  if (sheetHeaders.includes('created_at') && !enrichedData.created_at) {
+    enrichedData.created_at = nowIso;
+  }
+  if (sheetHeaders.includes('updated_at') && !enrichedData.updated_at) {
+    enrichedData.updated_at = enrichedData.created_at || nowIso;
+  }
+  if (sheetHeaders.includes('timestamp') && !enrichedData.timestamp) {
+    enrichedData.timestamp = nowIso;
+  }
+
   const newRowValues = sheetHeaders.map(header => {
-    return data[header] !== undefined ? String(data[header]) : '';
+    return enrichedData[header] !== undefined ? String(enrichedData[header]) : '';
   });
 
   try {
@@ -145,7 +157,7 @@ export async function appendRow(sheetName, data) {
         values: [newRowValues],
       },
     });
-    return data;
+    return enrichedData;
   } catch (error) {
     console.error(`Error appending to sheet ${sheetName}:`, error);
     throw error;
